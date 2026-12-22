@@ -1,35 +1,289 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <title>Manage Prompts</title>
-    <link rel="stylesheet" href="styles.css">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Universal Prompt Saver</title>
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <h1>Saved Prompts</h1>
+    <div id="app" class="app-shell">
+      <!-- ==================== LIBRARY VIEW ==================== -->
+      <div id="viewLibrary" class="view view-library">
+        <header class="app-header">
+          <div class="brand">
+            <img src="icon32.png" alt="" class="brand-icon" width="24" height="24" />
+            <div class="brand-text">
+              <h1 class="brand-title">Universal Prompt Saver</h1>
+              <p id="promptCount" class="brand-subtitle">0 prompts</p>
+            </div>
+          </div>
 
-    <div class="form">
-      <input type="text" id="newTitle" placeholder="Title">
-      <input type="text" id="newFolder" placeholder="Folder (e.g., Support)" list="folderSuggestions">
-      <datalist id="folderSuggestions"></datalist>
-      <textarea id="newPrompt" placeholder="Enter your prompt. Tokens: {{date}} {{time}} {{datetime}} {{iso}} {{weekday}}"></textarea>
-      <button id="savePrompt">Save Prompt</button>
+          <div class="header-actions">
+            <button id="btnNewPrompt" type="button" class="btn btn-primary btn-sm">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>New</span>
+            </button>
+
+            <button id="btnThemeToggle" type="button" class="icon-btn" title="Switch theme" aria-label="Switch color theme">
+              <svg id="iconSun" class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg id="iconMoon" class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            </button>
+
+            <div class="menu-wrapper">
+              <button id="btnMoreMenu" type="button" class="icon-btn" title="More options" aria-label="More options" aria-haspopup="true" aria-expanded="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="12" cy="5" r="1.75" />
+                  <circle cx="12" cy="12" r="1.75" />
+                  <circle cx="12" cy="19" r="1.75" />
+                </svg>
+              </button>
+
+              <div id="moreMenu" class="dropdown-menu hidden" role="menu">
+                <button id="btnTriggerSettings" type="button" class="dropdown-item" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                  <span>Quick Picker Trigger…</span>
+                </button>
+                <div class="dropdown-divider" role="separator"></div>
+                <button id="exportPrompts" type="button" class="dropdown-item" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Export JSON</span>
+                </button>
+                <button id="importPrompts" type="button" class="dropdown-item" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <span>Import JSON…</span>
+                </button>
+              </div>
+              <input type="file" id="importFile" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </header>
+
+        <div id="searchBarSection" class="controls-bar">
+          <div class="search-field">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="text"
+              id="searchInput"
+              class="search-input"
+              placeholder="Search prompts or folders..."
+              aria-label="Search prompts or folders"
+              autocomplete="off"
+            />
+            <button id="clearSearchBtn" type="button" class="search-clear hidden" aria-label="Clear search">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <kbd id="searchShortcutHint" class="kbd-hint" aria-hidden="true">/</kbd>
+          </div>
+
+          <div id="folderPills" class="folder-pills" role="tablist" aria-label="Filter by folder"></div>
+        </div>
+
+        <main id="groupedList" class="library-content" aria-live="polite"></main>
+
+        <footer class="app-footer">
+          <button id="footerTriggerBtn" type="button" class="footer-tip footer-tip-btn" title="Customize Quick Picker trigger">
+            <span>Quick picker:</span>
+            <span id="footerTriggerDisplay" class="footer-trigger-wrap">
+              <kbd id="footerTriggerKbd" class="kbd">,,</kbd>
+              <span>+ space</span>
+              <span class="footer-sep" aria-hidden="true">·</span>
+            </span>
+            <kbd class="kbd">Alt+Shift+P</kbd>
+          </button>
+          <span id="appVersion" class="app-version"></span>
+        </footer>
+      </div>
+
+      <!-- ==================== EDITOR VIEW ==================== -->
+      <div id="viewEditor" class="view view-editor hidden" aria-hidden="true">
+        <header class="editor-header">
+          <button id="btnEditorBack" type="button" class="btn-ghost-back">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>Back</span>
+          </button>
+
+          <h2 id="editorHeading" class="editor-title">New Prompt</h2>
+
+          <button id="btnEditorDelete" type="button" class="btn-text-danger hidden" aria-label="Delete prompt">
+            Delete
+          </button>
+          <span id="editorHeaderSpacer" class="header-spacer" aria-hidden="true"></span>
+        </header>
+
+        <form id="promptForm" class="editor-body" novalidate>
+          <div class="field-group">
+            <label for="newTitle" class="field-label">
+              Title <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="newTitle"
+              class="text-input"
+              placeholder="e.g., Code Review Checklist"
+              autocomplete="off"
+              required
+            />
+            <p id="titleError" class="field-error hidden" role="alert">Please enter a title for your prompt.</p>
+          </div>
+
+          <div class="field-group">
+            <label for="newFolder" class="field-label">Folder</label>
+            <input
+              type="text"
+              id="newFolder"
+              class="text-input"
+              placeholder="e.g., Support, Dev, AI (leave blank for Ungrouped)"
+              list="folderSuggestions"
+              autocomplete="off"
+            />
+            <datalist id="folderSuggestions"></datalist>
+          </div>
+
+          <div class="field-group field-group-grow">
+            <div class="field-label-row">
+              <label for="newPrompt" class="field-label">Prompt Text</label>
+              <span id="charCount" class="char-count">0 chars</span>
+            </div>
+            <textarea
+              id="newPrompt"
+              class="textarea-input"
+              rows="7"
+              placeholder="Write your prompt here. Supports Markdown and dynamic tokens..."
+            ></textarea>
+
+            <div class="tokens-section">
+              <span class="tokens-label">Insert token at cursor</span>
+              <div id="tokenChips" class="token-chips"></div>
+            </div>
+          </div>
+        </form>
+
+        <footer class="editor-footer">
+          <button id="btnCancelEdit" type="button" class="btn btn-secondary">Cancel</button>
+          <button id="savePrompt" type="submit" form="promptForm" class="btn btn-primary">
+            <span id="savePromptLabel">Save Prompt</span>
+            <kbd class="kbd-on-primary" aria-hidden="true">Ctrl↵</kbd>
+          </button>
+        </footer>
+      </div>
+
+      <!-- ==================== IMPORT MODAL ==================== -->
+      <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div>
+              <h3 id="importModalTitle" class="modal-title">Import Prompts</h3>
+              <p id="importModalDesc" class="modal-desc"></p>
+            </div>
+            <button id="btnCloseImportModal" type="button" class="icon-btn icon-btn-sm" aria-label="Close import dialog">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="modal-options">
+            <button id="btnImportMerge" type="button" class="import-option import-option-primary">
+              <span class="import-option-title">Merge with existing <span class="badge-rec">Recommended</span></span>
+              <span class="import-option-sub">Adds imported prompts while keeping your current library intact.</span>
+            </button>
+            <button id="btnImportReplace" type="button" class="import-option import-option-danger">
+              <span class="import-option-title">Replace current library</span>
+              <span class="import-option-sub">Overwrites all existing prompts with the imported file.</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TRIGGER SETTINGS MODAL ==================== -->
+      <div id="triggerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="triggerModalTitle">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div>
+              <h3 id="triggerModalTitle" class="modal-title">Quick Picker Trigger</h3>
+              <p class="modal-desc">Type this sequence followed by Space in any field to open the picker.</p>
+            </div>
+            <button id="btnCloseTriggerModal" type="button" class="icon-btn icon-btn-sm" aria-label="Close trigger settings">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="trigger-presets" role="group" aria-label="Trigger presets">
+            <button type="button" class="trigger-preset-btn" data-trigger=",,">
+              <kbd class="kbd">,,</kbd>
+              <span>Default</span>
+            </button>
+            <button type="button" class="trigger-preset-btn" data-trigger="/p">
+              <kbd class="kbd">/p</kbd>
+              <span>Slash</span>
+            </button>
+            <button type="button" class="trigger-preset-btn" data-trigger=";;">
+              <kbd class="kbd">;;</kbd>
+              <span>Expander</span>
+            </button>
+            <button type="button" class="trigger-preset-btn" data-trigger="|||">
+              <kbd class="kbd">|||</kbd>
+              <span>Classic</span>
+            </button>
+            <button type="button" class="trigger-preset-btn" data-trigger="">
+              <span class="preset-off-label">Off</span>
+              <span>Shortcut only</span>
+            </button>
+          </div>
+
+          <form id="triggerForm" class="trigger-custom-form" novalidate>
+            <label for="customTriggerInput" class="field-label">Custom trigger (2–10 chars, no spaces)</label>
+            <div class="trigger-input-row">
+              <input
+                type="text"
+                id="customTriggerInput"
+                class="text-input trigger-mono-input"
+                maxlength="10"
+                placeholder="e.g., ,, or /p (blank to disable)"
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </div>
+            <p id="triggerError" class="field-error hidden" role="alert"></p>
+          </form>
+        </div>
+      </div>
+
+      <!-- ==================== TOAST NOTIFICATION ==================== -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite">
+        <span id="toastMessage" class="toast-message"></span>
+        <button id="toastUndo" type="button" class="toast-undo hidden">Undo</button>
+      </div>
     </div>
 
-    <div id="groupedList"></div>
-
-    <hr>
-    <div class="prompt-actions">
-      <div class="export-section">
-        <button id="exportPrompts">Export Prompts</button>
-      </div>
-      <div class="import-section">
-        <button id="importPrompts">Import Prompts</button>
-        <input type="file" id="importFile" accept=".json">
-      </div>
-    </div>
-
-    <div id="appVersion"></div>
     <script src="popup.js"></script>
   </body>
 </html>

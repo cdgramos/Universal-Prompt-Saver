@@ -1,4 +1,4 @@
-/* background.js — folders + original rich-paste behavior + auto-date tokens */
+/* background.js — sorted folder context menus + rich-paste + auto-date tokens + keyboard shortcut */
 
 const ROOT_MENU_ID = 'ups-root';
 const DEFAULT_FOLDER = 'Ungrouped';
@@ -13,7 +13,7 @@ function expandTokens(text, selectionText = '') {
   const hh = pad(now.getHours());
   const min = pad(now.getMinutes());
   const ss = pad(now.getSeconds());
-  const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   const map = {
     '{{date}}': `${yyyy}-${mm}-${dd}`,
@@ -22,29 +22,47 @@ function expandTokens(text, selectionText = '') {
     '{{datetime}}': `${yyyy}-${mm}-${dd} ${hh}:${min}`,
     '{{iso}}': now.toISOString(),
     '{{weekday}}': weekdays[now.getDay()],
-    '{{selection}}': selectionText,
+    '{{selection}}': selectionText
   };
-  return text.replace(/\{\{(date|time|seconds|datetime|iso|weekday|selection)\}\}/g, m => map[m] || m);
+  return text.replace(/\{\{(date|time|seconds|datetime|iso|weekday|selection)\}\}/g, (m) => map[m] || m);
 }
 
 // ---------- paste logic injection ----------
 function injectPasteScript(tabId, promptText) {
   chrome.scripting.executeScript({
-    target: { tabId: tabId },
+    target: { tabId },
     args: [promptText],
     func: async (promptText) => {
+      const showNotice = (msg) => {
+        const prev = document.getElementById('ups-toast-host');
+        if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+        const host = document.createElement('div');
+        host.id = 'ups-toast-host';
+        host.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483647;pointer-events:none;';
+        const shadow = host.attachShadow({ mode: 'closed' });
+        const box = document.createElement('div');
+        box.textContent = msg;
+        box.style.cssText =
+          'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;padding:10px 14px;border-radius:8px;background:#991b1b;color:#f8fafc;box-shadow:0 10px 26px rgba(0,0,0,0.28);';
+        shadow.appendChild(box);
+        document.body.appendChild(host);
+        setTimeout(() => {
+          if (host.parentNode) host.parentNode.removeChild(host);
+        }, 2800);
+      };
+
       if (promptText.includes('{{clipboard}}')) {
         try {
           const clipText = await navigator.clipboard.readText();
           promptText = promptText.replace(/\{\{clipboard\}\}/g, () => clipText);
-        } catch (e) {
+        } catch {
           promptText = promptText.replace(/\{\{clipboard\}\}/g, '');
         }
       }
 
       const el = document.activeElement;
       if (!el || !(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable)) {
-        alert('No active input or editable field to insert the prompt.');
+        showNotice('No active input or editable field to insert the prompt.');
         return;
       }
 
@@ -56,12 +74,12 @@ function injectPasteScript(tabId, promptText) {
 
         // Generate HTML for clipboard/fallback (except plain-text mode)
         const generatedHtml = String(promptText)
-          .split(/\n{2,}/) // paragraphs (2+ newlines)
-          .map(para => {
+          .split(/\n{2,}/)
+          .map((para) => {
             const trimmed = para.trim();
             if (/^### /.test(trimmed)) return trimmed.replace(/^### (.*)$/gm, '<h3>$1</h3>');
             if (/^## /.test(trimmed)) return trimmed.replace(/^## (.*)$/gm, '<h2>$1</h2>');
-            if (/^# /.test(trimmed))  return trimmed.replace(/^# (.*)$/gm,  '<h1>$1</h1>');
+            if (/^# /.test(trimmed)) return trimmed.replace(/^# (.*)$/gm, '<h1>$1</h1>');
             return `<p>${trimmed
               .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
               .replace(/\*(.*?)\*/g, '<i>$1</i>')
@@ -71,58 +89,54 @@ function injectPasteScript(tabId, promptText) {
 
         let handled = false;
         try {
-          const pasteEvent = new ClipboardEvent("paste", {
+          const pasteEvent = new ClipboardEvent('paste', {
             clipboardData: new DataTransfer(),
             bubbles: true,
-            cancelable: true,
+            cancelable: true
           });
 
-          // If the site wants raw text, only send text/plain to avoid confusion.
-          // Otherwise, send both.
           if (!wantsMarkdownParsing) {
-             pasteEvent.clipboardData.setData("text/html", generatedHtml);
+            pasteEvent.clipboardData.setData('text/html', generatedHtml);
           }
-          pasteEvent.clipboardData.setData("text/plain", String(promptText));
+          pasteEvent.clipboardData.setData('text/plain', String(promptText));
 
-          // If preventDefault() was called by the site, dispatchEvent returns false.
           if (!el.dispatchEvent(pasteEvent)) {
             handled = true;
           }
-        } catch (err) {
+        } catch {
           // Ignore error, proceed to fallback
         }
 
         if (handled) return;
 
-        // Fallback logic
         if (document.execCommand) {
           if (wantsMarkdownParsing) {
-            // Plain text → let the site parse markdown
             document.execCommand('insertText', false, String(promptText));
           } else {
-            // HTML with <br> to preserve line breaks elsewhere
             document.execCommand('insertHTML', false, generatedHtml);
           }
         } else {
-          // Very last resort: Range API
           const sel = window.getSelection();
           if (!sel || !sel.rangeCount) return;
           const range = sel.getRangeAt(0);
           const tpl = document.createElement('template');
-          const safe = (s) => s
-            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-          const html = safe(String(promptText)).replace(/\r\n|\r|\n/g, '<br>');
-          tpl.innerHTML = html;
+          const safe = (s) =>
+            s
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+              .replace(/'/g, '&#39;');
+          tpl.innerHTML = safe(String(promptText)).replace(/\r\n|\r|\n/g, '<br>');
           range.deleteContents();
           range.insertNode(tpl.content);
         }
       } else {
         // Inputs / textareas: standard text insertion (preserves \n)
         const start = el.selectionStart ?? el.value.length;
-        const end   = el.selectionEnd   ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
         const before = el.value.slice(0, start);
-        const after  = el.value.slice(end);
+        const after = el.value.slice(end);
         el.value = before + promptText + after;
         const pos = start + promptText.length;
         el.selectionStart = el.selectionEnd = pos;
@@ -132,44 +146,56 @@ function injectPasteScript(tabId, promptText) {
   });
 }
 
-
-// ---------- menus (folders -> prompts) ----------
+// ---------- menus (folders -> sorted prompts) ----------
 function createContextMenus(prompts) {
   chrome.contextMenus.removeAll(() => {
-    // Root
     chrome.contextMenus.create({
       id: ROOT_MENU_ID,
       title: 'Universal Prompt Saver',
-      contexts: ['editable'],
+      contexts: ['editable']
     });
 
-    // Group by folder
+    const list = Array.isArray(prompts) ? prompts : [];
+    if (list.length === 0) {
+      chrome.contextMenus.create({
+        id: 'ups-empty-hint',
+        parentId: ROOT_MENU_ID,
+        title: 'No prompts saved — open extension to add',
+        contexts: ['editable'],
+        enabled: false
+      });
+      return;
+    }
+
     const groups = {};
-    (prompts || []).forEach((p, idx) => {
-      const folder = (p.folder && p.folder.trim()) ? p.folder.trim() : DEFAULT_FOLDER;
+    list.forEach((p, idx) => {
+      const folder = p && p.folder && p.folder.trim() ? p.folder.trim() : DEFAULT_FOLDER;
       if (!groups[folder]) groups[folder] = [];
       groups[folder].push({ ...p, __index: idx });
     });
 
-    // Create submenus + items
-    Object.keys(groups).sort((a,b)=>a.localeCompare(b)).forEach(folder => {
-      const folderId = `ups-folder-${folder}`;
-      chrome.contextMenus.create({
-        id: folderId,
-        parentId: ROOT_MENU_ID,
-        title: folder,
-        contexts: ['editable'],
-      });
-
-      groups[folder].forEach(item => {
+    Object.keys(groups)
+      .sort((a, b) => a.localeCompare(b))
+      .forEach((folder, folderIdx) => {
+        const folderId = `ups-folder-${folderIdx}`;
         chrome.contextMenus.create({
-          id: `ups-prompt-${item.__index}`,
-          parentId: folderId,
-          title: item.title || '(untitled)',
-          contexts: ['editable'],
+          id: folderId,
+          parentId: ROOT_MENU_ID,
+          title: folder,
+          contexts: ['editable']
         });
+
+        groups[folder]
+          .sort((a, b) => (a.title || '').localeCompare(b.title || ''))
+          .forEach((item) => {
+            chrome.contextMenus.create({
+              id: `ups-prompt-${item.__index}`,
+              parentId: folderId,
+              title: item.title || '(untitled)',
+              contexts: ['editable']
+            });
+          });
       });
-    });
   });
 }
 
@@ -177,14 +203,31 @@ function createContextMenus(prompts) {
 function initMenus() {
   chrome.storage.local.get({ prompts: [] }, ({ prompts }) => createContextMenus(prompts));
 }
+
 chrome.runtime.onInstalled.addListener(initMenus);
 chrome.runtime.onStartup.addListener(initMenus);
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'updatePrompts') {
     createContextMenus(Array.isArray(msg.prompts) ? msg.prompts : []);
     sendResponse?.({ ok: true });
   }
 });
+
+// ---------- global keyboard shortcut ----------
+if (chrome.commands && chrome.commands.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    if (command !== 'toggle-prompt-picker') return;
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const activeTab = tabs && tabs[0];
+      if (!activeTab || typeof activeTab.id !== 'number') return;
+      chrome.tabs.sendMessage(activeTab.id, { type: 'togglePromptPicker' }, () => {
+        // Ignore pages where content scripts cannot run (e.g., chrome://, Chrome Web Store)
+        void chrome.runtime.lastError;
+      });
+    });
+  });
+}
 
 // ---------- click handler ----------
 chrome.contextMenus.onClicked.addListener((info, tab) => {

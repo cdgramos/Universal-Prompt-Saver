@@ -4,32 +4,32 @@ Chrome extension to save prompts and quickly insert them anywhere with a right-c
 
 ## Functionalities
 
-### Save and manage prompts  
-Save frequently used prompts with custom titles and manage them through a user-friendly popup UI.
+### Save and manage prompts
+Save frequently used prompts with custom titles and manage them through a modern, library-first popup UI with instant search (`/`), 1-click copy, collapsible folders, Light & Dark mode, non-blocking undo on delete, and a dedicated editor with clickable token chips.
 
 
 ### Folders & Nested Menus
-Organize prompts into folders in the popup UI. Right-click shows a nested menu: Folder → Prompt.
+Organize prompts into folders with filter pills and collapsible sections in the popup UI. Right-click shows an alphabetically sorted nested menu: Folder → Prompt.
 
 
-### Right-click to paste  
+### Right-click to paste
 Easily insert saved prompts into any input field or editable area directly from the right-click context menu.
 
 
-### Auto-updating context menu  
-When prompts are added or deleted, the context menu updates in real time — no reloads needed.
+### Auto-updating context menu
+When prompts are added, edited, or deleted, the context menu updates in real time — no reloads needed.
 
 
-### Import/Export support  
-Backup or transfer your saved prompts using JSON files.
+### Safe Import/Export support
+Backup or transfer your saved prompts using JSON files. Importing lets you choose between **Merge with existing** (with deduplication) or **Replace current library** to prevent accidental data loss.
 
 
 ### Quick Prompt Picker
-Type `||| ` (followed by a space) in any text field to open the searchable prompt picker.
+Type `,, ` (two commas + space — ergonomic default with no Shift/AltGr, customizable in the popup settings with presets `,,`, `/p`, `;;`, `|||`, `Off`, or a custom trigger) or press `Alt+Shift+P` in any text field to open the searchable Command Palette with live preview, match highlighting, `Enter` to insert, and `Tab` to copy.
 
 
 ### Template Tags
-Use placeholders inside prompts and they’ll be replaced with the current date/time when the prompt is used:
+Use placeholders inside prompts (or click the token chips in the editor) and they’ll be replaced dynamically when the prompt is used:
 * `{{date}}` → YYYY-MM-DD
 * `{{time}}` → HH:MM (24h)
 * `{{seconds}}` → SS
@@ -70,3 +70,4 @@ Manual install:
 * 22-01-2026 - 1.11: Added "Quick Prompt Picker" (triggered by typing `||p `).
 * 10-12-2025 - 1.12: Changed Quick Prompt Picker trigger from ||p to |||. Fixed focus issue on Jira.
 * 14-12-2025 - 1.13: Added {{clipboard}} and {{selection}} tokens.
+* 21-12-2026 - 1.14: Full UI/UX redesign (library-first popup, search & folder filters, dedicated editor with clickable token chips, undo toast, merge/replace import, Light/Dark mode), Command Palette Quick Picker with live preview, ergonomic default trigger `,, ` (customizable in popup) + `Alt+Shift+P` shortcut, and alphabetically sorted context menus.
