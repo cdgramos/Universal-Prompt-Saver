@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Universal Prompt Saver",
   "version": "1.14",
-  "description": "Save prompts and insert them anywhere with a right-click.",
+  "description": "Save reusable AI prompts & text snippets once. Insert anywhere with a quick command palette (,, or Alt+Shift+P) or right-click.",
   "permissions": [
     "contextMenus",
     "storage",
