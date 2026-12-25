@@ -1,4 +1,6 @@
-/* background.js — sorted folder context menus + rich-paste + auto-date tokens + keyboard shortcut */
+/* background.js — sorted folder context menus + rich-paste + auto-date tokens + keyboard shortcut + Google Drive sync */
+
+importScripts('sync.js');
 
 const ROOT_MENU_ID = 'ups-root';
 const DEFAULT_FOLDER = 'Ungrouped';
@@ -204,13 +206,78 @@ function initMenus() {
   chrome.storage.local.get({ prompts: [] }, ({ prompts }) => createContextMenus(prompts));
 }
 
-chrome.runtime.onInstalled.addListener(initMenus);
-chrome.runtime.onStartup.addListener(initMenus);
+async function initSyncOnWake() {
+  if (typeof UPSSync === 'undefined') return;
+  const { oauthConfigured, config } = await UPSSync.getSyncState();
+  if (oauthConfigured && config.enabled) {
+    UPSSync.ensurePeriodicAlarm();
+    void UPSSync.syncNow({ interactive: false, onPromptsUpdated: createContextMenus });
+  }
+}
+
+function initExtension() {
+  initMenus();
+  void initSyncOnWake();
+}
+
+chrome.runtime.onInstalled.addListener(initExtension);
+chrome.runtime.onStartup.addListener(initExtension);
+
+if (chrome.alarms && chrome.alarms.onAlarm) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (!alarm || typeof UPSSync === 'undefined') return;
+    if (alarm.name === UPSSync.PERIODIC_SYNC_ALARM || alarm.name === UPSSync.DEBOUNCE_SYNC_ALARM) {
+      void UPSSync.syncNow({ interactive: false, onPromptsUpdated: createContextMenus });
+    }
+  });
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg && msg.type === 'updatePrompts') {
+  if (!msg || typeof msg.type !== 'string') return;
+
+  if (msg.type === 'updatePrompts') {
     createContextMenus(Array.isArray(msg.prompts) ? msg.prompts : []);
+    if (msg.sync !== false && typeof UPSSync !== 'undefined') {
+      void UPSSync.scheduleDebouncedSync(createContextMenus);
+    }
     sendResponse?.({ ok: true });
+    return;
+  }
+
+  if (msg.type === 'scheduleSync') {
+    if (typeof UPSSync !== 'undefined') {
+      void UPSSync.scheduleDebouncedSync(createContextMenus);
+    }
+    sendResponse?.({ ok: true });
+    return;
+  }
+
+  if (msg.type === 'syncGetState' && typeof UPSSync !== 'undefined') {
+    UPSSync.getSyncState()
+      .then((state) => sendResponse({ ok: true, state }))
+      .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : 'Failed to load sync state.' }));
+    return true;
+  }
+
+  if (msg.type === 'syncConnect' && typeof UPSSync !== 'undefined') {
+    UPSSync.syncNow({ interactive: true, onPromptsUpdated: createContextMenus })
+      .then((result) => sendResponse(result))
+      .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : 'Connection failed.' }));
+    return true;
+  }
+
+  if (msg.type === 'syncNow' && typeof UPSSync !== 'undefined') {
+    UPSSync.syncNow({ interactive: Boolean(msg.interactive), onPromptsUpdated: createContextMenus })
+      .then((result) => sendResponse(result))
+      .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : 'Sync failed.' }));
+    return true;
+  }
+
+  if (msg.type === 'syncDisconnect' && typeof UPSSync !== 'undefined') {
+    UPSSync.disconnect()
+      .then((result) => sendResponse(result))
+      .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : 'Disconnect failed.' }));
+    return true;
   }
 });
 

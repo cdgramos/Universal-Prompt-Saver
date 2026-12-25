@@ -6,6 +6,10 @@ const STORAGE_KEY_PROMPTS = 'prompts';
 const STORAGE_KEY_THEME = 'ups_theme';
 const STORAGE_KEY_COLLAPSED = 'ups_collapsedFolders';
 const STORAGE_KEY_TRIGGER = 'ups_trigger';
+const STORAGE_KEY_DELETED = 'ups_deletedPrompts';
+const STORAGE_KEY_SETTINGS_META = 'ups_settingsMeta';
+const STORAGE_KEY_SYNC_CONFIG = 'ups_syncConfig';
+const STORAGE_KEY_SYNC_STATUS = 'ups_syncStatus';
 
 const AVAILABLE_TOKENS = [
   { token: '{{date}}', description: 'Current date (YYYY-MM-DD)' },
@@ -41,9 +45,11 @@ const viewEditor = document.getElementById('viewEditor');
 
 const promptCount = document.getElementById('promptCount');
 const btnNewPrompt = document.getElementById('btnNewPrompt');
+const btnSyncStatus = document.getElementById('btnSyncStatus');
 const btnThemeToggle = document.getElementById('btnThemeToggle');
 const btnMoreMenu = document.getElementById('btnMoreMenu');
 const moreMenu = document.getElementById('moreMenu');
+const btnSyncSettings = document.getElementById('btnSyncSettings');
 const btnTriggerSettings = document.getElementById('btnTriggerSettings');
 const exportPromptsBtn = document.getElementById('exportPrompts');
 const importPromptsBtn = document.getElementById('importPrompts');
@@ -88,12 +94,36 @@ const customTriggerInput = document.getElementById('customTriggerInput');
 const triggerError = document.getElementById('triggerError');
 const triggerPresetButtons = Array.from(document.querySelectorAll('.trigger-preset-btn'));
 
+const syncModal = document.getElementById('syncModal');
+const btnCloseSyncModal = document.getElementById('btnCloseSyncModal');
+const syncSetupNotice = document.getElementById('syncSetupNotice');
+const syncErrorBanner = document.getElementById('syncErrorBanner');
+const syncDisconnectedPanel = document.getElementById('syncDisconnectedPanel');
+const syncConnectedPanel = document.getElementById('syncConnectedPanel');
+const btnSyncConnect = document.getElementById('btnSyncConnect');
+const btnSyncConnectLabel = document.getElementById('btnSyncConnectLabel');
+const syncStatusPill = document.getElementById('syncStatusPill');
+const syncLastSynced = document.getElementById('syncLastSynced');
+const syncAccountEmail = document.getElementById('syncAccountEmail');
+const btnSyncNow = document.getElementById('btnSyncNow');
+const syncNowSpinner = document.getElementById('syncNowSpinner');
+const btnSyncNowLabel = document.getElementById('btnSyncNowLabel');
+const btnSyncDisconnect = document.getElementById('btnSyncDisconnect');
+
 const toast = document.getElementById('toast');
 const toastMessage = document.getElementById('toastMessage');
 const toastUndo = document.getElementById('toastUndo');
 
 // ---------- State ----------
 let prompts = [];
+let deletedPrompts = {};
+let settingsMeta = { themeUpdatedAt: 0, triggerUpdatedAt: 0 };
+let syncState = {
+  oauthConfigured: false,
+  config: { enabled: false, accountEmail: '', accountName: '', fileId: null },
+  status: { state: 'disconnected', lastSyncedAt: null, lastError: null }
+};
+let syncBusy = false;
 let activeFolderFilter = 'ALL';
 let collapsedFolders = new Set();
 let activeTrigger = DEFAULT_TRIGGER;
@@ -117,11 +147,13 @@ function normalizeFolder(folder) {
 }
 
 function normalizePrompt(p) {
+  const updatedAt = p && typeof p.updatedAt === 'number' && Number.isFinite(p.updatedAt) ? p.updatedAt : 0;
   return {
     id: (p && typeof p.id === 'string' && p.id.trim()) ? p.id.trim() : generateId(),
     title: (p && typeof p.title === 'string') ? p.title.trim() : '',
     prompt: (p && typeof p.prompt === 'string') ? p.prompt : '',
-    folder: normalizeFolder(p && p.folder)
+    folder: normalizeFolder(p && p.folder),
+    updatedAt
   };
 }
 
@@ -178,7 +210,18 @@ function toggleTheme() {
   const currentResolved = document.documentElement.getAttribute('data-resolved-theme') || getSystemTheme();
   const next = currentResolved === 'dark' ? 'light' : 'dark';
   applyTheme(next);
-  chrome.storage.local.set({ [STORAGE_KEY_THEME]: next });
+  settingsMeta = { ...settingsMeta, themeUpdatedAt: Date.now() };
+  chrome.storage.local.set(
+    {
+      [STORAGE_KEY_THEME]: next,
+      [STORAGE_KEY_SETTINGS_META]: settingsMeta
+    },
+    () => {
+      chrome.runtime.sendMessage({ type: 'scheduleSync' }, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+  );
 }
 
 // ---------- Toast ----------
@@ -198,17 +241,26 @@ function showToast(message, options = {}) {
 // ---------- Storage Persistence ----------
 function persistPrompts(nextList, options = {}) {
   const normalized = nextList.map(normalizePrompt);
+  const nextDeleted = options.deletedPrompts ? { ...options.deletedPrompts } : deletedPrompts;
   prompts = normalized;
-  chrome.storage.local.set({ [STORAGE_KEY_PROMPTS]: normalized }, () => {
-    renderLibrary();
-    chrome.runtime.sendMessage({ type: 'updatePrompts', prompts: normalized }, () => {
-      // Ignore error if service worker is waking up
-      void chrome.runtime.lastError;
-    });
-    if (options.toast) {
-      showToast(options.toast, { undo: options.undo });
+  deletedPrompts = nextDeleted;
+
+  chrome.storage.local.set(
+    {
+      [STORAGE_KEY_PROMPTS]: normalized,
+      [STORAGE_KEY_DELETED]: nextDeleted
+    },
+    () => {
+      renderLibrary();
+      chrome.runtime.sendMessage({ type: 'updatePrompts', prompts: normalized }, () => {
+        // Ignore error if service worker is waking up
+        void chrome.runtime.lastError;
+      });
+      if (options.toast) {
+        showToast(options.toast, { undo: options.undo });
+      }
     }
-  });
+  );
 }
 
 function persistCollapsedFolders() {
@@ -217,11 +269,28 @@ function persistCollapsedFolders() {
 
 function loadInitialData() {
   chrome.storage.local.get(
-    { [STORAGE_KEY_PROMPTS]: [], [STORAGE_KEY_COLLAPSED]: [], [STORAGE_KEY_TRIGGER]: DEFAULT_TRIGGER },
+    {
+      [STORAGE_KEY_PROMPTS]: [],
+      [STORAGE_KEY_COLLAPSED]: [],
+      [STORAGE_KEY_TRIGGER]: DEFAULT_TRIGGER,
+      [STORAGE_KEY_DELETED]: {},
+      [STORAGE_KEY_SETTINGS_META]: { themeUpdatedAt: 0, triggerUpdatedAt: 0 }
+    },
     (data) => {
       const raw = Array.isArray(data[STORAGE_KEY_PROMPTS]) ? data[STORAGE_KEY_PROMPTS] : [];
       const needsIdMigration = raw.some((item) => !item || typeof item.id !== 'string' || !item.id.trim());
       prompts = raw.map(normalizePrompt);
+
+      if (data[STORAGE_KEY_DELETED] && typeof data[STORAGE_KEY_DELETED] === 'object') {
+        deletedPrompts = { ...data[STORAGE_KEY_DELETED] };
+      }
+
+      if (data[STORAGE_KEY_SETTINGS_META] && typeof data[STORAGE_KEY_SETTINGS_META] === 'object') {
+        settingsMeta = {
+          themeUpdatedAt: data[STORAGE_KEY_SETTINGS_META].themeUpdatedAt || 0,
+          triggerUpdatedAt: data[STORAGE_KEY_SETTINGS_META].triggerUpdatedAt || 0
+        };
+      }
 
       if (Array.isArray(data[STORAGE_KEY_COLLAPSED])) {
         collapsedFolders = new Set(data[STORAGE_KEY_COLLAPSED]);
@@ -628,23 +697,30 @@ function handleFormSubmit(e) {
     return;
   }
 
+  const now = Date.now();
   const nextList = [...prompts];
+  const nextDeleted = { ...deletedPrompts };
   let message = 'Prompt saved.';
 
   if (editingId) {
     const idx = nextList.findIndex((item) => item.id === editingId);
     if (idx >= 0) {
-      nextList[idx] = { id: editingId, title, prompt: body, folder };
+      nextList[idx] = { id: editingId, title, prompt: body, folder, updatedAt: now };
+      delete nextDeleted[editingId];
       message = 'Prompt updated.';
     } else {
-      nextList.push({ id: generateId(), title, prompt: body, folder });
+      const id = generateId();
+      nextList.push({ id, title, prompt: body, folder, updatedAt: now });
+      delete nextDeleted[id];
     }
   } else {
-    nextList.push({ id: generateId(), title, prompt: body, folder });
+    const id = generateId();
+    nextList.push({ id, title, prompt: body, folder, updatedAt: now });
+    delete nextDeleted[id];
   }
 
   closeEditor();
-  persistPrompts(nextList, { toast: message });
+  persistPrompts(nextList, { toast: message, deletedPrompts: nextDeleted });
 }
 
 function deletePromptById(id) {
@@ -653,11 +729,13 @@ function deletePromptById(id) {
 
   const nextList = [...prompts];
   const [removed] = nextList.splice(idx, 1);
+  const nextDeleted = { ...deletedPrompts, [removed.id]: Date.now() };
   lastDeleted = { item: removed, index: idx };
 
   persistPrompts(nextList, {
     toast: `Deleted "${removed.title || 'prompt'}".`,
-    undo: true
+    undo: true,
+    deletedPrompts: nextDeleted
   });
 }
 
@@ -668,10 +746,14 @@ function undoLastDelete() {
 
   const nextList = [...prompts];
   const insertAt = Math.min(index, nextList.length);
-  nextList.splice(insertAt, 0, item);
+  const restored = { ...item, updatedAt: Date.now() };
+  nextList.splice(insertAt, 0, restored);
+
+  const nextDeleted = { ...deletedPrompts };
+  delete nextDeleted[restored.id];
 
   toast.classList.add('hidden');
-  persistPrompts(nextList, { toast: 'Prompt restored.' });
+  persistPrompts(nextList, { toast: 'Prompt restored.', deletedPrompts: nextDeleted });
 }
 
 // ---------- Export & Safe Import ----------
@@ -707,12 +789,25 @@ function closeImportModal() {
 
 function applyImport(mode) {
   if (!pendingImportList) return;
-  const incoming = pendingImportList.map(normalizePrompt);
+  const now = Date.now();
+  const incoming = pendingImportList.map((item) => ({ ...normalizePrompt(item), updatedAt: now }));
   closeImportModal();
 
   if (mode === 'replace') {
+    const incomingIds = new Set(incoming.map((item) => item.id));
+    const nextDeleted = { ...deletedPrompts };
+    prompts.forEach((existing) => {
+      if (!incomingIds.has(existing.id)) {
+        nextDeleted[existing.id] = now;
+      }
+    });
+    incoming.forEach((item) => {
+      delete nextDeleted[item.id];
+    });
+
     persistPrompts(incoming, {
-      toast: `Replaced library with ${incoming.length} ${incoming.length === 1 ? 'prompt' : 'prompts'}.`
+      toast: `Replaced library with ${incoming.length} ${incoming.length === 1 ? 'prompt' : 'prompts'}.`,
+      deletedPrompts: nextDeleted
     });
     return;
   }
@@ -723,11 +818,13 @@ function applyImport(mode) {
   );
   let added = 0;
   const merged = [...prompts];
+  const nextDeleted = { ...deletedPrompts };
   incoming.forEach((item) => {
     const key = `${item.title}\u0000${normalizeFolder(item.folder)}\u0000${item.prompt}`;
     if (!existingKeys.has(key)) {
       existingKeys.add(key);
       merged.push(item);
+      delete nextDeleted[item.id];
       added++;
     }
   });
@@ -735,7 +832,8 @@ function applyImport(mode) {
   persistPrompts(merged, {
     toast: added > 0
       ? `Merged ${added} new ${added === 1 ? 'prompt' : 'prompts'}.`
-      : 'All prompts in the file already exist.'
+      : 'All prompts in the file already exist.',
+    deletedPrompts: nextDeleted
   });
 }
 
@@ -758,8 +856,10 @@ function handleImportFileChange() {
 
       // If library is currently empty, import directly without prompting Merge vs Replace
       if (prompts.length === 0) {
-        persistPrompts(valid, {
-          toast: `Imported ${valid.length} ${valid.length === 1 ? 'prompt' : 'prompts'}.`
+        const now = Date.now();
+        const stamped = valid.map((item) => ({ ...normalizePrompt(item), updatedAt: now }));
+        persistPrompts(stamped, {
+          toast: `Imported ${stamped.length} ${stamped.length === 1 ? 'prompt' : 'prompts'}.`
         });
       } else {
         openImportModal(valid, file.name);
@@ -814,15 +914,203 @@ function saveTrigger(rawValue) {
   }
 
   activeTrigger = cleaned;
-  chrome.storage.local.set({ [STORAGE_KEY_TRIGGER]: cleaned }, () => {
-    updateFooterTrigger();
-    if (prompts.length === 0) renderLibrary();
-    closeTriggerModal();
-    showToast(
-      cleaned
-        ? `Quick picker trigger set to "${cleaned} ".`
-        : 'Text trigger disabled (Alt+Shift+P stays active).'
-    );
+  settingsMeta = { ...settingsMeta, triggerUpdatedAt: Date.now() };
+  chrome.storage.local.set(
+    {
+      [STORAGE_KEY_TRIGGER]: cleaned,
+      [STORAGE_KEY_SETTINGS_META]: settingsMeta
+    },
+    () => {
+      updateFooterTrigger();
+      if (prompts.length === 0) renderLibrary();
+      closeTriggerModal();
+      chrome.runtime.sendMessage({ type: 'scheduleSync' }, () => {
+        void chrome.runtime.lastError;
+      });
+      showToast(
+        cleaned
+          ? `Quick picker trigger set to "${cleaned} ".`
+          : 'Text trigger disabled (Alt+Shift+P stays active).'
+      );
+    }
+  );
+}
+
+// ---------- Google Drive Sync ----------
+function formatRelativeTime(timestamp) {
+  if (!timestamp || typeof timestamp !== 'number') return 'Not synced yet';
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSec < 15) return 'Synced just now';
+  if (diffSec < 60) return `Synced ${diffSec}s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `Synced ${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Synced ${diffHr}h ago`;
+  try {
+    return `Synced ${new Date(timestamp).toLocaleDateString()}`;
+  } catch {
+    return 'Synced recently';
+  }
+}
+
+function renderSyncUI() {
+  const { oauthConfigured, config, status } = syncState;
+  const connected = Boolean(config && config.enabled);
+  const currentState = connected ? (status && status.state) || 'idle' : 'disconnected';
+  const isSyncing = syncBusy || currentState === 'syncing';
+
+  // Header indicator button
+  btnSyncStatus.dataset.syncState = isSyncing ? 'syncing' : currentState;
+  if (!connected) {
+    btnSyncStatus.title = 'Google Drive Sync (Off)';
+  } else if (isSyncing) {
+    btnSyncStatus.title = 'Syncing with Google Drive…';
+  } else if (currentState === 'error') {
+    btnSyncStatus.title = `Google Drive Sync error: ${(status && status.lastError) || 'Tap to view'}`;
+  } else {
+    const acct = config.accountEmail ? ` (${config.accountEmail})` : '';
+    btnSyncStatus.title = `Google Drive Sync active${acct} · ${formatRelativeTime(status && status.lastSyncedAt)}`;
+  }
+
+  // Modal contents
+  syncSetupNotice.classList.toggle('hidden', oauthConfigured);
+  const errorMsg = status && status.lastError ? String(status.lastError) : '';
+  syncErrorBanner.textContent = errorMsg;
+  syncErrorBanner.classList.toggle('hidden', !errorMsg);
+
+  syncDisconnectedPanel.classList.toggle('hidden', connected);
+  syncConnectedPanel.classList.toggle('hidden', !connected);
+
+  btnSyncConnect.disabled = !oauthConfigured || isSyncing;
+  btnSyncConnectLabel.textContent = isSyncing ? 'Connecting…' : 'Connect Google Drive';
+
+  if (connected) {
+    syncAccountEmail.textContent = config.accountEmail || config.accountName || 'Google Account connected';
+    syncLastSynced.textContent = isSyncing ? 'Syncing…' : formatRelativeTime(status && status.lastSyncedAt);
+
+    syncStatusPill.classList.remove('is-syncing', 'is-error');
+    if (isSyncing) {
+      syncStatusPill.textContent = 'Syncing';
+      syncStatusPill.classList.add('is-syncing');
+    } else if (currentState === 'error') {
+      syncStatusPill.textContent = 'Attention needed';
+      syncStatusPill.classList.add('is-error');
+    } else {
+      syncStatusPill.textContent = 'Connected';
+    }
+
+    btnSyncNow.disabled = isSyncing;
+    btnSyncDisconnect.disabled = isSyncing;
+    syncNowSpinner.classList.toggle('is-spinning', isSyncing);
+    btnSyncNowLabel.textContent = isSyncing ? 'Syncing…' : 'Sync now';
+  }
+}
+
+function loadSyncState({ autoPull = false } = {}) {
+  chrome.runtime.sendMessage({ type: 'syncGetState' }, (response) => {
+    if (chrome.runtime.lastError || !response || !response.ok || !response.state) {
+      return;
+    }
+    syncState = response.state;
+    renderSyncUI();
+
+    if (
+      autoPull &&
+      syncState.oauthConfigured &&
+      syncState.config &&
+      syncState.config.enabled &&
+      (!syncState.status || !syncState.status.lastSyncedAt || Date.now() - syncState.status.lastSyncedAt > 60000)
+    ) {
+      chrome.runtime.sendMessage({ type: 'syncNow', interactive: false }, (res) => {
+        if (!chrome.runtime.lastError && res && res.state) {
+          syncState = res.state;
+          renderSyncUI();
+        }
+      });
+    }
+  });
+}
+
+function openSyncModal() {
+  closeMoreMenu();
+  renderSyncUI();
+  syncModal.classList.remove('hidden');
+  loadSyncState();
+  if (syncState.config && syncState.config.enabled) {
+    btnSyncNow.focus();
+  } else if (!btnSyncConnect.disabled) {
+    btnSyncConnect.focus();
+  } else {
+    btnCloseSyncModal.focus();
+  }
+}
+
+function closeSyncModal() {
+  syncModal.classList.add('hidden');
+}
+
+function handleSyncConnect() {
+  if (syncBusy) return;
+  syncBusy = true;
+  renderSyncUI();
+
+  chrome.runtime.sendMessage({ type: 'syncConnect' }, (res) => {
+    syncBusy = false;
+    if (chrome.runtime.lastError) {
+      showToast('Could not reach sync service.');
+      renderSyncUI();
+      return;
+    }
+    if (res && res.state) {
+      syncState = res.state;
+    }
+    renderSyncUI();
+
+    if (res && res.ok) {
+      showToast('Connected & synced with Google Drive.');
+    } else if (res && !res.cancelled && res.error) {
+      showToast(res.error);
+    }
+  });
+}
+
+function handleSyncNow() {
+  if (syncBusy) return;
+  syncBusy = true;
+  renderSyncUI();
+
+  chrome.runtime.sendMessage({ type: 'syncNow', interactive: true }, (res) => {
+    syncBusy = false;
+    if (chrome.runtime.lastError) {
+      showToast('Could not reach sync service.');
+      renderSyncUI();
+      return;
+    }
+    if (res && res.state) {
+      syncState = res.state;
+    }
+    renderSyncUI();
+
+    if (res && res.ok) {
+      showToast('Synced with Google Drive.');
+    } else if (res && !res.cancelled && res.error) {
+      showToast(res.error);
+    }
+  });
+}
+
+function handleSyncDisconnect() {
+  if (syncBusy) return;
+  syncBusy = true;
+  renderSyncUI();
+
+  chrome.runtime.sendMessage({ type: 'syncDisconnect' }, (res) => {
+    syncBusy = false;
+    if (!chrome.runtime.lastError && res && res.state) {
+      syncState = res.state;
+    }
+    renderSyncUI();
+    showToast('Disconnected from Google Drive. Local prompts kept.');
   });
 }
 
@@ -841,8 +1129,10 @@ function toggleMoreMenu(e) {
 
 // ---------- Event Listeners ----------
 btnNewPrompt.addEventListener('click', () => openEditor(null));
+btnSyncStatus.addEventListener('click', openSyncModal);
 btnThemeToggle.addEventListener('click', toggleTheme);
 btnMoreMenu.addEventListener('click', toggleMoreMenu);
+btnSyncSettings.addEventListener('click', openSyncModal);
 btnTriggerSettings.addEventListener('click', openTriggerModal);
 footerTriggerBtn.addEventListener('click', openTriggerModal);
 exportPromptsBtn.addEventListener('click', handleExport);
@@ -909,6 +1199,58 @@ customTriggerInput.addEventListener('input', () => {
 
 toastUndo.addEventListener('click', undoLastDelete);
 
+btnCloseSyncModal.addEventListener('click', closeSyncModal);
+syncModal.addEventListener('click', (e) => {
+  if (e.target === syncModal) closeSyncModal();
+});
+btnSyncConnect.addEventListener('click', handleSyncConnect);
+btnSyncNow.addEventListener('click', handleSyncNow);
+btnSyncDisconnect.addEventListener('click', handleSyncDisconnect);
+
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+
+    if (changes[STORAGE_KEY_PROMPTS] && Array.isArray(changes[STORAGE_KEY_PROMPTS].newValue)) {
+      prompts = changes[STORAGE_KEY_PROMPTS].newValue.map(normalizePrompt);
+      renderLibrary();
+    }
+
+    if (changes[STORAGE_KEY_DELETED] && changes[STORAGE_KEY_DELETED].newValue) {
+      deletedPrompts = { ...changes[STORAGE_KEY_DELETED].newValue };
+    }
+
+    if (changes[STORAGE_KEY_SETTINGS_META] && changes[STORAGE_KEY_SETTINGS_META].newValue) {
+      settingsMeta = {
+        themeUpdatedAt: changes[STORAGE_KEY_SETTINGS_META].newValue.themeUpdatedAt || 0,
+        triggerUpdatedAt: changes[STORAGE_KEY_SETTINGS_META].newValue.triggerUpdatedAt || 0
+      };
+    }
+
+    if (changes[STORAGE_KEY_THEME]) {
+      applyTheme(changes[STORAGE_KEY_THEME].newValue || 'auto');
+    }
+
+    if (changes[STORAGE_KEY_TRIGGER] && typeof changes[STORAGE_KEY_TRIGGER].newValue === 'string') {
+      activeTrigger = changes[STORAGE_KEY_TRIGGER].newValue;
+      updateFooterTrigger();
+    }
+
+    if (changes[STORAGE_KEY_SYNC_CONFIG] || changes[STORAGE_KEY_SYNC_STATUS]) {
+      syncState = {
+        ...syncState,
+        config: changes[STORAGE_KEY_SYNC_CONFIG]
+          ? { ...syncState.config, ...(changes[STORAGE_KEY_SYNC_CONFIG].newValue || {}) }
+          : syncState.config,
+        status: changes[STORAGE_KEY_SYNC_STATUS]
+          ? { ...syncState.status, ...(changes[STORAGE_KEY_SYNC_STATUS].newValue || {}) }
+          : syncState.status
+      };
+      renderSyncUI();
+    }
+  });
+}
+
 document.addEventListener('click', (e) => {
   if (!moreMenu.contains(e.target) && e.target !== btnMoreMenu) {
     closeMoreMenu();
@@ -916,6 +1258,14 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (!syncModal.classList.contains('hidden')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSyncModal();
+    }
+    return;
+  }
+
   if (!triggerModal.classList.contains('hidden')) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -960,4 +1310,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   renderTokenChips();
   loadInitialData();
+  loadSyncState({ autoPull: true });
 });

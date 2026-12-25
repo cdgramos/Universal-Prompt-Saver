@@ -1,15 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Universal Prompt Saver",
-  "version": "1.14",
+  "version": "1.15",
   "description": "Save reusable AI prompts & text snippets once. Insert anywhere with a quick command palette (,, or Alt+Shift+P) or right-click.",
   "permissions": [
     "contextMenus",
     "storage",
     "scripting",
     "activeTab",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "identity",
+    "alarms"
   ],
+  "host_permissions": [
+    "https://www.googleapis.com/*"
+  ],
+  "oauth2": {
+    "client_id": "729726120094-7851s92j1cpcf9nuhaalubrp6nbttopj.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.appdata"
+    ]
+  },
   "background": {
     "service_worker": "background.js"
   },
