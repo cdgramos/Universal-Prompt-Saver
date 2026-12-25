@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Universal Prompt Saver by CDG</title>
+    <meta
+      name="description"
+      content="Privacy Policy for Universal Prompt Saver by CDG Chrome extension, covering local storage and optional Google Drive App Data sync."
+    />
+    <link rel="icon" href="icon128.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand-link" href="./">
+          <img src="icon128.png" alt="Universal Prompt Saver by CDG logo" />
+          <span>Universal Prompt Saver by CDG</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="./">Home</a>
+          <a href="privacy.html" aria-current="page">Privacy Policy</a>
+          <a href="https://github.com/cdgramos/Universal-Prompt-Saver" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <article class="legal-doc">
+        <h1>Privacy Policy</h1>
+        <p class="legal-meta">
+          <strong>Application:</strong> Universal Prompt Saver by CDG (Chrome Extension)<br />
+          <strong>Developer:</strong> Cristiano Ramos (CDG)<br />
+          <strong>Last updated:</strong> December 25, 2026
+        </p>
+
+        <h2>1. Overview</h2>
+        <p>
+          <strong>Universal Prompt Saver by CDG</strong> is designed to respect your privacy. We do not operate backend servers, we do not run analytics or tracking scripts, and we never sell, rent, or share your data with third parties.
+        </p>
+
+        <h2>2. Data Stored by the Extension</h2>
+        <p>
+          To provide prompt management and insertion features, the extension stores only the information you explicitly create or configure:
+        </p>
+        <ul>
+          <li><strong>Saved prompts:</strong> prompt title, prompt text, folder name, unique identifier, and last-modified timestamp.</li>
+          <li><strong>Extension preferences:</strong> selected color theme (<code>auto</code>, <code>light</code>, or <code>dark</code>), Quick Picker trigger sequence, and collapsed folder UI state.</li>
+          <li><strong>Sync metadata (when Google Drive Sync is enabled):</strong> sync status, last-synced timestamp, remote sync file ID, your signed-in Google account email/display name (shown only inside the extension's Sync dialog), and temporary deletion timestamps (tombstones, pruned after 90 days) so deletions sync reliably across your devices.</li>
+        </ul>
+
+        <h2>3. Local-First Storage</h2>
+        <p>
+          By default, all data is stored exclusively in your browser's local storage (<code>chrome.storage.local</code>). If you do not enable Google Drive Sync, no data ever leaves your device.
+        </p>
+
+        <h2>4. Optional Google Drive Sync &amp; Google User Data</h2>
+        <p>
+          If you explicitly opt in by clicking <strong>Connect Google Drive</strong> inside the extension popup:
+        </p>
+        <ul>
+          <li><strong>OAuth Scope Requested:</strong> The extension requests only the non-sensitive scope <code>https://www.googleapis.com/auth/drive.appdata</code> via Chrome's built-in <code>chrome.identity</code> API.</li>
+          <li><strong>Isolated Storage:</strong> Your prompts, folders, theme, and Quick Picker trigger are stored in a single JSON file (<code>universal-prompt-saver-sync.json</code>) inside Google Drive's hidden, application-specific <code>appDataFolder</code>.</li>
+          <li><strong>No Access to Personal Files:</strong> Because the extension uses only <code>drive.appdata</code>, it cannot view, list, read, modify, or delete any of your personal Google Drive files or folders.</li>
+          <li><strong>Direct Transfer Only:</strong> Sync data is transmitted directly over HTTPS between your Chrome browser and Google's official Drive API (<code>https://www.googleapis.com</code>). No intermediary server ever receives or stores your data.</li>
+        </ul>
+
+        <h2>5. Google API Services User Data Policy (Limited Use)</h2>
+        <p>
+          <strong>Universal Prompt Saver by CDG</strong>'s use and transfer to any other app of information received from Google APIs will adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+            Google API Services User Data Policy
+          </a>, including the Limited Use requirements. Specifically:
+        </p>
+        <ul>
+          <li>Google user data is used solely to synchronize your own prompt library and extension settings across your Chrome browsers.</li>
+          <li>Google user data is never transferred or disclosed to third parties, never used for advertising, and never used to train generalized AI or machine learning models.</li>
+          <li>No human reads your Google Drive App Data unless you explicitly share a file for support troubleshooting.</li>
+        </ul>
+
+        <h2>6. Clipboard &amp; Page Interaction</h2>
+        <p>
+          The extension only reads your clipboard when you insert a prompt that explicitly contains the <code>{{clipboard}}</code> token, and only reads highlighted text when inserting a prompt containing <code>{{selection}}</code>. Text insertion occurs locally in the active input field you select; page contents are never collected or transmitted.
+        </p>
+
+        <h2>7. Data Retention, Disconnecting &amp; Deletion</h2>
+        <ul>
+          <li><strong>Disconnect Sync:</strong> You can click <strong>Disconnect</strong> inside the Google Drive Sync modal at any time to stop syncing and revoke the extension's cached OAuth token. Your local prompts remain safely stored on your device.</li>
+          <li><strong>Delete Local Data:</strong> You can delete individual prompts in the popup UI or remove all local data by uninstalling the extension.</li>
+          <li><strong>Revoke &amp; Delete Google Drive App Data:</strong> You can revoke the extension's access at any time from your
+            <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Permissions</a>
+            page, and delete hidden App Data from Google Drive via <strong>Google Drive → Settings → Manage Apps → Universal Prompt Saver by CDG → Options → Delete hidden app data</strong>.
+          </li>
+        </ul>
+
+        <h2>8. Changes to This Privacy Policy</h2>
+        <p>
+          We may update this Privacy Policy from time to time to reflect feature updates or legal requirements. Any changes will be posted on this page with an updated "Last updated" date.
+        </p>
+
+        <h2>9. Contact</h2>
+        <p>
+          If you have any questions about this Privacy Policy or how Universal Prompt Saver by CDG handles data, please contact:
+        </p>
+        <ul>
+          <li><strong>Developer:</strong> Cristiano Ramos</li>
+          <li><strong>Email:</strong> <a href="mailto:cdgramos@live.com.pt">cdgramos@live.com.pt</a></li>
+          <li><strong>Source Repository &amp; Issues:</strong> <a href="https://github.com/cdgramos/Universal-Prompt-Saver" target="_blank" rel="noopener noreferrer">https://github.com/cdgramos/Universal-Prompt-Saver</a></li>
+        </ul>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>© 2025–2026 Universal Prompt Saver by CDG (Cristiano Ramos)</span>
+        <div class="footer-links">
+          <a href="./">Home</a>
+          <a href="mailto:cdgramos@live.com.pt">Contact Support</a>
+          <a href="https://github.com/cdgramos/Universal-Prompt-Saver" target="_blank" rel="noopener noreferrer">Source Code</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

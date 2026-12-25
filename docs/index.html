@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Google Search Console verification tag goes here -->
+    <title>Universal Prompt Saver by CDG — Chrome Extension</title>
+    <meta
+      name="description"
+      content="Universal Prompt Saver by CDG is a Chrome extension to save reusable AI prompts and text snippets, insert them anywhere via Quick Picker or right-click, and optionally sync privately via Google Drive."
+    />
+    <link rel="icon" href="icon128.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand-link" href="./">
+          <img src="icon128.png" alt="Universal Prompt Saver by CDG logo" />
+          <span>Universal Prompt Saver by CDG</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="./" aria-current="page">Home</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="https://github.com/cdgramos/Universal-Prompt-Saver" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <span class="hero-badge">Chrome Extension · Open Source (MIT)</span>
+        <h1>Universal Prompt Saver by CDG</h1>
+        <p class="hero-lead">
+          Save reusable AI prompts, customer replies, and text snippets once — organize them in folders, insert them anywhere in seconds via Command Palette or right-click, and optionally sync across your Chrome devices using your own Google Drive App Data folder.
+        </p>
+        <div class="hero-actions">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/cdgramos/Universal-Prompt-Saver"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on GitHub
+          </a>
+          <a class="btn btn-secondary" href="privacy.html">Read Privacy Policy</a>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="features-heading">
+        <h2 id="features-heading" class="section-title">What Universal Prompt Saver by CDG Does</h2>
+        <div class="feature-grid">
+          <article class="card">
+            <h3>Quick Prompt Picker</h3>
+            <p>
+              Type <code>,, </code> (customizable trigger) or press <code>Alt+Shift+P</code> in any text field to open a searchable Command Palette with live preview, match highlighting, <code>Enter</code> to insert, and <code>Tab</code> to copy.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Folders &amp; Right-Click Menu</h3>
+            <p>
+              Organize prompts into folders with filter pills and collapsible sections in the popup UI, plus an alphabetically sorted right-click context menu that updates in real time.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Dynamic Tokens</h3>
+            <p>
+              Automatically expand placeholders such as <code>{{date}}</code>, <code>{{time}}</code>, <code>{{datetime}}</code>, <code>{{weekday}}</code>, <code>{{iso}}</code>, <code>{{clipboard}}</code>, and <code>{{selection}}</code> when inserting prompts.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Smart Markdown &amp; Rich Text</h3>
+            <p>
+              Detects Markdown-aware platforms (ChatGPT, Gemini, Claude, Jira) to insert clean plain text while preserving rich formatting in standard editors.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Optional Google Drive Sync</h3>
+            <p>
+              Sign in with Google to keep your prompts, folders, Light/Dark theme, and Quick Picker trigger synced across Chrome browsers with conflict-safe timestamp merging.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Offline-First &amp; JSON Backup</h3>
+            <p>
+              Your prompt library is always stored locally in Chrome with unlimited local storage and safe JSON Export/Import (Merge or Replace).
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="google-drive-heading">
+        <div class="callout">
+          <h2 id="google-drive-heading">How Google Account &amp; Google Drive Access Is Used</h2>
+          <p>
+            Google Drive Sync is <strong>100% optional</strong>. If you choose to connect your Google account, <strong>Universal Prompt Saver by CDG</strong> requests only the non-sensitive <code>https://www.googleapis.com/auth/drive.appdata</code> permission.
+          </p>
+          <p>
+            This restricts access strictly to a hidden, extension-only <code>appDataFolder</code> inside your own Google Drive to store a single sync file (<code>universal-prompt-saver-sync.json</code>). The extension cannot view, list, edit, or delete any of your personal Google Drive files, and no prompt data is ever sent to third-party servers.
+          </p>
+          <p>
+            For complete details on data handling, Limited Use compliance, and how to disconnect or remove your data, please review our <a href="privacy.html">Privacy Policy</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>© 2025–2026 Universal Prompt Saver by CDG (Cristiano Ramos)</span>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="mailto:cdgramos@live.com.pt">Contact Support</a>
+          <a href="https://github.com/cdgramos/Universal-Prompt-Saver" target="_blank" rel="noopener noreferrer">Source Code</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
